@@ -72,6 +72,13 @@ textarea { width: 100%; min-height: 180px; border: 0; color: var(--ink); backgro
 #meal-note { min-height: 180px; height: clamp(186px, 37svh, 320px); scroll-margin-top: 130px; }
 textarea::placeholder { color: #778078; opacity: 1; }
 .note-hint { color: var(--muted); font-size: 11px; line-height: 1.45; border-top: 1px solid var(--line); margin: 7px 0 0; padding-top: 8px; }
+.voice-dictation { margin-top: 6px; }
+.voice-actions { display: flex; align-items: center; gap: 12px; }
+.voice-actions .voice-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.voice-actions .voice-button.is-recording { color: #963e2e; background: #f9ece6; border-color: #edd5ca; }
+.voice-stop { width: 12px; height: 12px; border-radius: 2px; background: currentColor; }
+.voice-status, .voice-dictation .save-error { margin: 6px 0 0; font-size: 12px; line-height: 1.45; }
+.voice-status { color: var(--muted); }
 
 .reference-details label { display: block; font-size: 15px; font-weight: 650; }
 .nutrition-card, .reference-card { background: #fffefa; border: 1px solid var(--line); border-radius: 23px; padding: 19px 18px; margin-top: 16px; }

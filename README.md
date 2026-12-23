@@ -80,3 +80,7 @@ Use the Next.js preset and your personal Vercel Hobby project. Set `NEXT_PUBLIC_
 Set the Supabase Auth Site URL to the deployed HTTPS address and retain `http://localhost:3000` in the redirect allowlist for local development. Existing Supabase users can sign in with their usual credentials. The existing PostgreSQL project remains the source of diary data and estimates.
 
 The GitHub repository is connected to Vercel, with `main` as the production branch. Push changes to `main` to trigger a new production deployment. Review the build and deployment status in the Vercel dashboard. Keep `.env.local` out of Git and manage production credentials through Vercel's Environment Variables settings.
+
+## Voice notes
+
+Set `GROQ_API_KEY` in `.env.local` for local testing and in the appropriate Vercel environment for hosted use. Signed-in users can tap **Voice note**, record up to 90 seconds and stop to add the transcription to the diary. Existing text is preserved, and only the resulting diary text is saved. Nutrition estimation remains manual. The transcription endpoint uses `whisper-large-v3-turbo` by default, configurable with `GROQ_TRANSCRIPTION_MODEL`.

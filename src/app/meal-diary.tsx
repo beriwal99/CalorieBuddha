@@ -7,6 +7,8 @@ import { useLocalText } from "./use-local-text";
 import NutritionPanel from "./nutrition-panel";
 import { useAccount } from "./account";
 import ChangePassword from "./change-password";
+import VoiceDictation from "./voice-dictation";
+import { insertVoiceTranscript, type VoiceAnchor } from "@/lib/voice-diary";
 import { useCloudDiary } from "./use-cloud-diary";
 import { useMemories } from "./use-memories";
 import { useTargets } from "./use-targets";
@@ -110,6 +112,8 @@ export default function MealDiary() {
   const weekDates = useMemo(() => today ? Array.from({ length: 7 }, (_, index) => adjacentDate(today, index - 6)) : [], [today]);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [recentSave, setRecentSave] = useState<{ date: string; time: number } | null>(null);
+  const noteField = useRef<HTMLTextAreaElement>(null);
+  const noteCursor = useRef<{ date: string; value: string; offset: number } | null>(null);
   const activeDate = chosenDate && chosenDate < today ? chosenDate : today;
   const legacyNote = useLocalText(activeDate ? storagePrefix + activeDate : null);
   const legacyPlan = useLocalText(activeDate ? `caloriebuddha:planned:${activeDate}` : null);
@@ -129,7 +133,9 @@ export default function MealDiary() {
   }, [recentSave]);
 
   function saveDiary(value: string) {
-    if (diary.save(value)) setRecentSave({ date: activeDate, time: Date.now() });
+    const saved = diary.save(value);
+    if (saved) setRecentSave({ date: activeDate, time: Date.now() });
+    return saved;
   }
 
   function appendDiary(text: string) {
@@ -164,11 +170,33 @@ export default function MealDiary() {
   }
 
   function focusDiary() {
-    const field = document.getElementById("meal-note") as HTMLTextAreaElement | null;
+    const field = noteField.current;
     if (!field) return;
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
     field.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+
+  function rememberCursor(field: HTMLTextAreaElement) {
+    noteCursor.current = { date: activeDate, value: field.value, offset: field.selectionEnd };
+  }
+
+  function captureVoiceAnchor(): VoiceAnchor {
+    const note = noteField.current?.value ?? diary.value;
+    const cursor = noteCursor.current;
+    return { note, offset: cursor?.date === activeDate && cursor.value === note ? cursor.offset : null };
+  }
+
+  function addVoiceText(transcript: string, anchor: VoiceAnchor) {
+    const field = noteField.current;
+    if (!field || field.dataset.diaryDate !== activeDate) return false;
+    const inserted = insertVoiceTranscript(field.value, transcript, anchor);
+    if (!saveDiary(inserted.note)) return false;
+    noteCursor.current = { date: activeDate, value: inserted.note, offset: inserted.caret };
+    window.requestAnimationFrame(() => {
+      if (noteField.current === field && field.value === inserted.note) field.setSelectionRange(inserted.caret, inserted.caret);
+    });
+    return true;
   }
 
   const noteEditor = (
@@ -181,8 +209,11 @@ export default function MealDiary() {
         </div>
         <textarea
           id="meal-note"
+          ref={noteField}
+          data-diary-date={activeDate}
           value={diary.value}
-          onChange={(event) => saveDiary(event.target.value)}
+          onChange={(event) => { rememberCursor(event.currentTarget); saveDiary(event.currentTarget.value); }}
+          onSelect={(event) => rememberCursor(event.currentTarget)}
           disabled={!diaryReady}
           placeholder={"Had eggs for breakfast. Planning to have my usual shake later…\nWrite naturally and add updates as your day goes on."}
           spellCheck={true}
@@ -190,6 +221,7 @@ export default function MealDiary() {
         {activeDate && saveFailed && <p className="save-error" role="alert">{account ? "Cloud sync needs attention. Your draft is kept on this device when storage is available." : "Browser storage is unavailable or full. Your changes may be lost if you reload."}</p>}
         {account && cloudDiary.conflict && <div className="clarification-card"><p>A different version was saved on another device. Choose which note to keep.</p><p className="memory-content">Cloud: {cloudDiary.conflict.value || "(empty)"}</p><div className="shake-actions"><button className="secondary-button" type="button" onClick={() => cloudDiary.resolveConflict(true)}>Keep my draft</button><button className="secondary-button" type="button" onClick={() => cloudDiary.resolveConflict(false)}>Use cloud note</button></div></div>}
         {account && saveFailed && !cloudDiary.conflict && <button type="button" className="secondary-button" onClick={() => cloudDiary.ready ? cloudDiary.retry() : window.location.reload()}>Retry sync</button>}
+        {account && screen === "diary" && activeDate && <VoiceDictation key={activeDate} ready={diaryReady} captureAnchor={captureVoiceAnchor} onTranscript={addVoiceText} />}
         <p className="note-hint">Write what you ate and what you plan to eat. Saved as you type.</p>
       </section>
   );
