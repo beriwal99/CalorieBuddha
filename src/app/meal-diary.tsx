@@ -6,6 +6,7 @@ import { memoryName, relevantMemories, type MemoryVersion } from "@/lib/memory";
 import { useLocalText } from "./use-local-text";
 import NutritionPanel from "./nutrition-panel";
 import { useAccount } from "./account";
+import ChangePassword from "./change-password";
 import { useCloudDiary } from "./use-cloud-diary";
 import { useMemories } from "./use-memories";
 import { useTargets } from "./use-targets";
@@ -219,7 +220,11 @@ export default function MealDiary() {
       <div className="memory-screen" hidden={screen !== "memories"}>
         <MemoryPanel store={memories} addMeal={addMeal} diaryReady={diaryReady} />
         {account && <TargetsPanel store={targets} />}
-        {account && <section className="reference-card"><details><summary>Account and browser data</summary><p className="section-hint">{account.session.user.email}</p><p className="section-hint">Import your previous browser diary, saved items and estimates. Existing account dates will be kept.</p><button type="button" className="secondary-button" disabled={importing} onClick={importLocal}>{importing ? "Importing…" : "Import browser data"}</button>{importMessage && <p className="section-hint" role="status">{importMessage}</p>}</details><button type="button" className="quiet-button" onClick={() => account.client.auth.signOut()}>Sign out</button></section>}
+        {account && <section className="reference-card">
+          <details><summary>Account and browser data</summary><p className="section-hint">{account.session.user.email}</p><p className="section-hint">Import your previous browser diary, saved items and estimates. Existing account dates will be kept.</p><button type="button" className="secondary-button" disabled={importing} onClick={importLocal}>{importing ? "Importing…" : "Import browser data"}</button>{importMessage && <p className="section-hint" role="status">{importMessage}</p>}</details>
+          {screen === "memories" && <ChangePassword />}
+          <button type="button" className="quiet-button" onClick={() => account.client.auth.signOut()}>Sign out</button>
+        </section>}
       </div>
       {screen === "week" && <WeekPanel dates={weekDates} targets={targets.targets?.enabled ? targets.targets : undefined} />}
       <p className="storage-caption">{account ? "Private account · synced across devices" : "Stored on this browser"}</p>
