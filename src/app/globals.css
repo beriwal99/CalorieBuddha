@@ -285,9 +285,11 @@ textarea::placeholder { color: #778078; opacity: 1; }
 .password-toggle:active { background: #e9ede5; }
 .password-settings { border-top: 1px solid var(--line); margin-top: 8px; }
 .password-form { margin: 4px 0 16px; }
+.password-form input:focus-visible { outline-offset: -2px; }
 .password-form .section-hint, .password-form .save-error, .password-success { margin: 0; }
 .password-visibility { align-self: flex-start; }
 .password-success { color: var(--accent); font-size: 13px; line-height: 1.5; }
+.logout-button { width: 100%; margin-top: 10px; }
 
 @media (min-width: 640px) {
   .diary { max-width: 620px; padding-inline: 28px; padding-top: 22px; }

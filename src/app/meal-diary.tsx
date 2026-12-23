@@ -223,7 +223,7 @@ export default function MealDiary() {
         {account && <section className="reference-card">
           <details><summary>Account and browser data</summary><p className="section-hint">{account.session.user.email}</p><p className="section-hint">Import your previous browser diary, saved items and estimates. Existing account dates will be kept.</p><button type="button" className="secondary-button" disabled={importing} onClick={importLocal}>{importing ? "Importing…" : "Import browser data"}</button>{importMessage && <p className="section-hint" role="status">{importMessage}</p>}</details>
           {screen === "memories" && <ChangePassword />}
-          <button type="button" className="quiet-button" onClick={() => account.client.auth.signOut()}>Sign out</button>
+          <button type="button" className="secondary-button logout-button" onClick={() => account.client.auth.signOut()}>Log out</button>
         </section>}
       </div>
       {screen === "week" && <WeekPanel dates={weekDates} targets={targets.targets?.enabled ? targets.targets : undefined} />}
