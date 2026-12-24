@@ -11,6 +11,26 @@ const nutrientFields = {
   fat: { type: "number" },
 };
 
+const excludedFood = {
+  type: "object",
+  additionalProperties: false,
+  required: ["name", "portion", "status", "nutrients", "assumption", "clarification", "source", "sourceUrls", "reuseIndex", "basisIndex", "memoryIds", "calculationDetails"],
+  properties: {
+    name: { type: "string" },
+    portion: { type: "string" },
+    status: { type: "string", enum: ["eaten", "planned", "unclear"] },
+    nutrients: { type: "null" },
+    assumption: { type: "string" },
+    clarification: { type: "string", description: "Ask a specific question about the missing detail that prevents an estimate." },
+    source: { type: "string", enum: ["estimate"] },
+    sourceUrls: { type: "array", items: { type: "string" } },
+    reuseIndex: { type: "null" },
+    basisIndex: { type: "null" },
+    memoryIds: { type: "array", items: { type: "string" } },
+    calculationDetails: { type: "null" },
+  },
+};
+
 const schema = {
   type: "object",
   additionalProperties: false,
@@ -36,15 +56,10 @@ const schema = {
           properties: {
             name: { type: "string" },
             portion: { type: "string", description: "Describe the current portion." },
-            status: { type: "string", enum: ["eaten", "planned", "unclear"] },
-            nutrients: {
-              anyOf: [
-                { type: "object", properties: nutrientFields, required: Object.keys(nutrientFields), additionalProperties: false },
-                { type: "null" },
-              ],
-            },
+            status: { type: "string", enum: ["eaten", "planned"] },
+            nutrients: { type: "object", properties: nutrientFields, required: Object.keys(nutrientFields), additionalProperties: false },
             assumption: { type: "string" },
-            clarification: { anyOf: [{ type: "string" }, { type: "null" }] },
+            clarification: { type: "null" },
             source: { type: "string", enum: ["user label", "web label", "estimate"] },
             sourceUrls: { type: "array", items: { type: "string" } },
             reuseIndex: { type: "null" },
@@ -59,7 +74,7 @@ const schema = {
               },
             }] },
           },
-        }],
+        }, excludedFood],
       },
     },
     notes: { type: "array", items: { type: "string" } },
