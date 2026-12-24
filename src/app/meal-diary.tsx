@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore, useState, useEffect, useRef, useMemo } from "react";
 import { combineDiary } from "@/lib/nutrition";
-import { memoryName, relevantMemories, type MemoryVersion } from "@/lib/memory";
+import { estimationMemories, memoryName, type MemoryVersion } from "@/lib/memory";
 import { useLocalText } from "./use-local-text";
 import NutritionPanel from "./nutrition-panel";
 import { useAccount } from "./account";
@@ -246,7 +246,7 @@ export default function MealDiary() {
           </div>
         </nav>
 
-        {activeDate ? <NutritionPanel key={activeDate} date={activeDate} input={{ note: diary.value, shake: "", labels: "", references: relevantMemories(diary.value, memories.versions) }} onClarify={focusDiary} onAddCorrection={appendDiary} memories={memories} ready={diaryReady && memories.ready} targets={targets.targets?.enabled ? targets.targets : undefined}>{noteEditor}</NutritionPanel> : noteEditor}
+        {activeDate ? <NutritionPanel key={activeDate} date={activeDate} input={{ note: diary.value, shake: "", labels: "", references: account ? undefined : estimationMemories(diary.value, memories.versions) }} onClarify={focusDiary} onAddCorrection={appendDiary} memories={memories} ready={diaryReady && memories.ready} targets={targets.targets?.enabled ? targets.targets : undefined}>{noteEditor}</NutritionPanel> : noteEditor}
       </div>
 
       <div className="memory-screen" hidden={screen !== "memories"}>

@@ -84,7 +84,7 @@ export function isNutritionInput(value: unknown): value is NutritionInput {
     typeof input.shake === "string" && input.shake.length <= maxShakeLength &&
     typeof input.labels === "string" && input.labels.length <= maxLabelsLength &&
     (input.previousAssumptions === undefined || (typeof input.previousAssumptions === "string" && input.previousAssumptions.length <= 6000)) &&
-    (input.references === undefined || (Array.isArray(input.references) && input.references.length <= 12 && input.references.every(isMemoryVersion) && JSON.stringify(input.references).length <= 31_000));
+    (input.references === undefined || (Array.isArray(input.references) && input.references.length <= 60 && input.references.every(isMemoryVersion) && JSON.stringify(input.references).length <= 31_000));
 }
 
 export function combineDiary(note: string, planned = "") {

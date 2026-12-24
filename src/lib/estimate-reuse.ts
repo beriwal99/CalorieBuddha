@@ -1,4 +1,4 @@
-import { searchTerms, type MemoryVersion } from "./memory";
+import { relevantMemories, searchTerms, type MemoryVersion } from "./memory";
 import { combineDiary, diaryWorkflowVersion, isNutritionEstimate, type CalculationMemoryDependency, type DatedEstimateRecord, type FoodEstimate, type NutritionEstimate, type NutritionInput, type SavedEstimate } from "./nutrition";
 import { normalizeSearchCharacters, romanizeDevanagari } from "./script-search";
 
@@ -19,11 +19,19 @@ function calculationNames(item: FoodEstimate) {
   return details ? [item.name, details.name, ...details.aliases] : [item.name];
 }
 
+// Dictation can split a single food name, e.g. हांड वो. Keep a joined search
+// spelling alongside the original so the short second word isn't discarded.
+function joinedSpellings(text: string) {
+  return [...normalizeSearchCharacters(text).matchAll(/(\p{Script=Devanagari}{3,})[ \t]+(\p{Script=Devanagari}{1,2})(?!\p{Script=Devanagari})/gu)]
+    .map((match) => match[1] + match[2]);
+}
+
 export function withRomanizedCalculationAliases(item: FoodEstimate): FoodEstimate {
   const details = item.calculationDetails;
   if (!details || (item.calculationMethod !== "fresh" && item.calculationMethod !== "scaled")) return item;
   const aliases = new Set(details.aliases);
   for (const name of calculationNames(item)) {
+    for (const joined of joinedSpellings(name)) if (joined.length <= 200) aliases.add(joined);
     const latin = romanizeDevanagari(name).trim().toLowerCase();
     if (latin && latin.length <= 200 && latin !== normalizeSearchCharacters(name).trim().toLowerCase()) aliases.add(latin);
   }
@@ -48,9 +56,7 @@ function memoryDependencies(item: FoodEstimate, references: MemoryVersion[]) {
 function canReuseItem(item: FoodEstimate, oldReferences: MemoryVersion[], references: MemoryVersion[]) {
   if (item.status === "unclear" || item.nutrients === null || item.cacheEligible === false) return false;
   if (item.memoryDependencies !== undefined) {
-    const related = memoryDependencies(item, references);
-    return item.memoryDependencies.every((dependency) => references.some((memory) => memory.memory_id === dependency.memoryId && memory.version === dependency.version)) &&
-      related.every((memory) => item.memoryDependencies?.some((dependency) => dependency.memoryId === memory.memory_id && dependency.version === memory.version));
+    return item.memoryDependencies.every((dependency) => references.some((memory) => memory.memory_id === dependency.memoryId && memory.version === dependency.version));
   }
   const before = memoryDependencies(item, oldReferences);
   const after = memoryDependencies(item, references);
@@ -58,7 +64,8 @@ function canReuseItem(item: FoodEstimate, oldReferences: MemoryVersion[], refere
 }
 
 export function calculationQueryTerms(note: string, references: MemoryVersion[]) {
-  const expanded = `${note}\n${references.filter((memory) => memory.kind === "meal").map((memory) => `${memory.name} ${memory.aliases.join(" ")} ${memory.content}`).join("\n")}`;
+  const meals = relevantMemories(note, references).filter((memory) => memory.kind === "meal");
+  const expanded = [note, ...joinedSpellings(note), ...meals.map((memory) => `${memory.name} ${memory.aliases.join(" ")} ${memory.content}`)].join("\n");
   return [...new Set([...foodTerms(expanded), ...foodTerms(expanded, "original")])];
 }
 
@@ -142,10 +149,32 @@ export class EstimateValidationError extends Error {
 export function expandReuseDecisions(value: unknown): unknown {
   if (!value || typeof value !== "object" || !("items" in value) || !Array.isArray(value.items)) return value;
   return { ...value, items: value.items.map((item: unknown) => {
-    if (!item || typeof item !== "object" || !("reuseIndex" in item) || item.reuseIndex == null || !("name" in item) || !("status" in item) || Object.keys(item).length !== 3) return item;
+    if (!item || typeof item !== "object" || !("reuseIndex" in item) || item.reuseIndex == null || !("name" in item) || !("status" in item) || !("memoryIds" in item) || Object.keys(item).length !== 4) return item;
     // The model's exact-reuse branch only selects a candidate. Expand it for the existing validator.
-    return { ...item, portion: "", nutrients: null, assumption: "", clarification: null, source: "estimate", sourceUrls: [], basisIndex: null, memoryIds: [], calculationDetails: null };
+    return { ...item, portion: "", nutrients: null, assumption: "", clarification: null, source: "estimate", sourceUrls: [], basisIndex: null, calculationDetails: null };
   }) };
+}
+
+function checkDependencies(candidate: FoodEstimate, current: CalculationMemoryDependency[], itemIndex: number, candidateIndex: number) {
+  const stored = candidate.memoryDependencies ?? [];
+  if (stored.length !== current.length || !stored.every((old) => current.some((ref) => ref.memoryId === old.memoryId && ref.version === old.version))) {
+    throw new EstimateValidationError("reuse_memory_mismatch", "The saved items used for this food differ from the candidate. Use the applicable saved recipe, label or measurement and calculate afresh.", itemIndex, candidateIndex);
+  }
+}
+
+function scaleNutrients(candidate: FoodEstimate, item: FoodEstimate, itemIndex: number, candidateIndex: number) {
+  const old = candidate.calculationDetails;
+  const next = item.calculationDetails;
+  const unit = old?.unit?.trim().toLowerCase();
+  if (!candidate.nutrients || !old?.quantity || !next?.quantity || !unit || unit !== next.unit?.trim().toLowerCase()) {
+    throw new EstimateValidationError("basis_quantity_mismatch", "Scaling requires two known positive quantities in the same unit. Calculate afresh if either quantity is unknown or the units differ.", itemIndex, candidateIndex);
+  }
+  const ratio = next.quantity / old.quantity;
+  const scale = (value: number) => Math.round(value * ratio * 100) / 100;
+  const { calories, protein, carbs, fat } = candidate.nutrients;
+  const nutrients = { calories: scale(calories), protein: scale(protein), carbs: scale(carbs), fat: scale(fat) };
+  if (!Object.values(nutrients).every(Number.isFinite)) throw new EstimateValidationError("basis_quantity_invalid", "The scaled quantities are invalid. Calculate afresh.", itemIndex, candidateIndex);
+  return nutrients;
 }
 
 export function applyEstimateReuse(estimate: NutritionEstimate, previous: PreviousEstimate | null, context: ReturnType<typeof previousEstimateContext>, consultedUrls: Set<string>, historicalItems: HistoricalCandidate[] = [], references: MemoryVersion[] = []) {
@@ -156,6 +185,14 @@ export function applyEstimateReuse(estimate: NutritionEstimate, previous: Previo
   return estimate.items.map((decisionValue, itemIndex) => {
     const decision = decisionValue as ReuseDecision;
     const { reuseIndex, basisIndex, memoryIds, ...item } = decision;
+    if (!Array.isArray(memoryIds)) throw new EstimateValidationError("memory_ids_invalid", "Return memoryIds for every food, using an empty array when no saved item applies.", itemIndex);
+    const dependencies: CalculationMemoryDependency[] = [];
+    for (const id of new Set(memoryIds)) {
+      const memory = references.find((ref) => ref.memory_id === id);
+      if (!memory) throw new EstimateValidationError("memory_id_unknown", "Use only exact memory_id values from references.", itemIndex);
+      dependencies.push({ memoryId: id, version: memory.version });
+    }
+    dependencies.sort((a, b) => a.memoryId.localeCompare(b.memoryId));
     if (reuseIndex != null) {
       const candidate = candidates.get(reuseIndex);
       if (!Number.isSafeInteger(reuseIndex)) throw new EstimateValidationError("reuse_index_invalid", "reuseIndex must be an integer from a supplied eligible candidate.", itemIndex);
@@ -165,7 +202,8 @@ export function applyEstimateReuse(estimate: NutritionEstimate, previous: Previo
       if (item.status === "unclear") throw new EstimateValidationError("reuse_status_unclear", "Unclear entries cannot reuse a counted calculation.", itemIndex, reuseIndex);
       if (basisIndex != null) throw new EstimateValidationError("reuse_and_basis_conflict", "Use reuseIndex for exact reuse or basisIndex for scaling; never both.", itemIndex, reuseIndex);
       const portion = item.portion.trim().replace(/\s+/g, " ");
-      if (portion && portion !== candidate.item.portion.trim().replace(/\s+/g, " ")) throw new EstimateValidationError("reuse_portion_mismatch", "The returned portion differs from the stored portion; return only name, status and reuseIndex for exact reuse, or recalculate if the amount changed.", itemIndex, reuseIndex);
+      if (portion && portion !== candidate.item.portion.trim().replace(/\s+/g, " ")) throw new EstimateValidationError("reuse_portion_mismatch", "The returned portion differs from the stored portion; return only name, status, memoryIds and reuseIndex for exact reuse, or recalculate if the amount changed.", itemIndex, reuseIndex);
+      checkDependencies(candidate.item, dependencies, itemIndex, reuseIndex);
       used.add(reuseIndex);
       // The model reconciles identity and status. The stored calculation is copied verbatim.
       const reused: FoodEstimate = { ...candidate.item, name: item.name, status: item.status, calculationMethod: "reused", reusedFrom: { estimateId: candidate.estimateId, itemIndex: candidate.itemIndex, ...(candidate.entryDate ? { entryDate: candidate.entryDate } : {}) } };
@@ -180,6 +218,8 @@ export function applyEstimateReuse(estimate: NutritionEstimate, previous: Previo
       if (!Number.isSafeInteger(basisIndex)) throw new EstimateValidationError("basis_index_invalid", "basisIndex must be an integer from a supplied eligible candidate.", itemIndex);
       if (!basis) throw new EstimateValidationError("basis_index_unknown", "basisIndex does not identify a supplied candidate.", itemIndex, basisIndex);
       if (!basis.canReuse || !basis.item.nutrients) throw new EstimateValidationError("basis_candidate_ineligible", "The selected calculation cannot be used as a proportional basis; recalculate the food.", itemIndex, basisIndex);
+      checkDependencies(basis.item, dependencies, itemIndex, basisIndex);
+      if (item.nutrients) item.nutrients = scaleNutrients(basis.item, item, itemIndex, basisIndex);
     }
     const allowedUrls = new Set([...consultedUrls, ...(basis?.item.sourceUrls ?? [])]);
     item.sourceUrls = item.sourceUrls.filter((url) => allowedUrls.has(url));
@@ -193,21 +233,8 @@ export function applyEstimateReuse(estimate: NutritionEstimate, previous: Previo
     delete item.cacheEligible;
     item.calculationMethod = !item.nutrients ? "excluded" : basis ? "scaled" : "fresh";
     if (basis && item.nutrients) item.scaledFrom = { estimateId: basis.estimateId, itemIndex: basis.itemIndex, ...(basis.entryDate ? { entryDate: basis.entryDate } : {}) };
-    const explicitIds = memoryIds ?? [];
-    if (!Array.isArray(explicitIds)) throw new EstimateValidationError("memory_ids_invalid", "memoryIds must be an array of supplied reference IDs.", itemIndex);
-    if (explicitIds.some((id) => typeof id !== "string" || !references.some((memory) => memory.memory_id === id))) throw new EstimateValidationError("memory_id_unknown", "Use only exact memory_id values from references.", itemIndex);
-    const dependencies = new Map<string, CalculationMemoryDependency>();
-    for (const id of explicitIds) {
-      const memory = references.find((reference) => reference.memory_id === id)!;
-      dependencies.set(id, { memoryId: id, version: memory.version });
-    }
-    for (const dependency of basis?.item.memoryDependencies ?? []) dependencies.set(dependency.memoryId, dependency);
-    const related = memoryDependencies(item, references);
-    // A lexical candidate is not proof that the model actually used a memory.
-    // Only legacy responses without explicit IDs fall back to identity matching.
-    if (memoryIds === undefined) for (const memory of related) dependencies.set(memory.memory_id, { memoryId: memory.memory_id, version: memory.version });
-    item.memoryDependencies = [...dependencies.values()].sort((a, b) => a.memoryId.localeCompare(b.memoryId));
-    item.dependencyMode = memoryIds === undefined || basis?.item.dependencyMode === "inferred" ? "inferred" : "explicit";
+    item.memoryDependencies = dependencies;
+    item.dependencyMode = basis?.item.dependencyMode === "inferred" ? "inferred" : "explicit";
     return item;
   });
 }

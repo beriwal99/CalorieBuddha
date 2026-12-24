@@ -96,7 +96,13 @@ function relevance(memory: MemoryVersion, query: ReturnType<typeof memoryQuery>)
   return 0;
 }
 
-// Resolve names first, then labels used by the matching recipes. No unrelated labels are sent.
+// Larger collections use the existing relevance filter to bound the model input.
+export function estimationMemories(note: string, versions: MemoryVersion[]) {
+  const current = latestMemories(versions);
+  if (current.length <= 60 && JSON.stringify(current).length <= 30_000) return current;
+  return relevantMemories(note, current);
+}
+
 export function relevantMemories(note: string, versions: MemoryVersion[]) {
   const current = latestMemories(versions);
   const query = memoryQuery(note);

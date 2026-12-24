@@ -238,6 +238,9 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
                       <div className="food-item" key={`${estimateId}:${projected.indexOf(item)}`}>
                         <div className="food-heading"><strong>{item.name}</strong><strong>{`${Math.round(item.nutrients.calories)} kcal`}</strong></div>
                         <p>{item.portion} · {macros(item.nutrients)}</p>
+                        {current.references?.filter((ref) => item.memoryDependencies?.some((dep) => dep.memoryId === ref.memory_id && dep.version === ref.version)).map((ref) => (
+                          <p key={ref.memory_id} className="section-hint">Saved item · {memoryName(ref)} · v{ref.version}</p>
+                        ))}
                         <p className="food-assumption">Assumption: {item.assumption || "No additional assumptions stated."}</p>
                         <div className="food-meta">
                           <p className="food-source"><span className="food-source-label">{item.source === "user label" ? "Your nutrition label" : item.source === "web label" ? "Online nutrition label" : "Approximate estimate"}</span>{item.reusedFrom && <span className="food-source-label">{item.reusedFrom.entryDate && item.reusedFrom.entryDate !== date ? `Reused from ${new Date(`${item.reusedFrom.entryDate}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : "Reused estimate"}</span>}{item.sourceUrls.map((url, index) => <span key={url}> · <a href={url} target="_blank" rel="noreferrer">Source {index + 1}</a></span>)}</p>
