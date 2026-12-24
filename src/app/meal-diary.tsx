@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useSyncExternalStore, useState, useEffect, useRef, useMemo } from "react";
 import { combineDiary } from "@/lib/nutrition";
 import { estimationMemories, memoryName, type MemoryVersion } from "@/lib/memory";
@@ -200,7 +201,7 @@ export default function MealDiary() {
   }
 
   const noteEditor = (
-      <section className="note-card" aria-labelledby="note-label">
+      <>
         <div className="note-heading">
           <label id="note-label" htmlFor="meal-note">Your food diary</label>
           <span className={`save-status${saveFailed ? " save-warning" : ""}`} role="status">
@@ -215,22 +216,20 @@ export default function MealDiary() {
           onChange={(event) => { rememberCursor(event.currentTarget); saveDiary(event.currentTarget.value); }}
           onSelect={(event) => rememberCursor(event.currentTarget)}
           disabled={!diaryReady}
-          placeholder={"Had eggs for breakfast. Planning to have my usual shake later…\nWrite naturally and add updates as your day goes on."}
+          placeholder="What did you eat or plan to eat today?"
           spellCheck={true}
         />
         {activeDate && saveFailed && <p className="save-error" role="alert">{account ? "Cloud sync needs attention. Your draft is kept on this device when storage is available." : "Browser storage is unavailable or full. Your changes may be lost if you reload."}</p>}
         {account && cloudDiary.conflict && <div className="clarification-card"><p>A different version was saved on another device. Choose which note to keep.</p><p className="memory-content">Cloud: {cloudDiary.conflict.value || "(empty)"}</p><div className="shake-actions"><button className="secondary-button" type="button" onClick={() => cloudDiary.resolveConflict(true)}>Keep my draft</button><button className="secondary-button" type="button" onClick={() => cloudDiary.resolveConflict(false)}>Use cloud note</button></div></div>}
         {account && saveFailed && !cloudDiary.conflict && <button type="button" className="secondary-button" onClick={() => cloudDiary.ready ? cloudDiary.retry() : window.location.reload()}>Retry sync</button>}
-        {account && screen === "diary" && activeDate && <VoiceDictation key={activeDate} ready={diaryReady} captureAnchor={captureVoiceAnchor} onTranscript={addVoiceText} />}
-        <p className="note-hint">Write what you ate and what you plan to eat. Saved as you type.</p>
-      </section>
+      </>
   );
 
   return (
     <main className="diary">
       <header className="header">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">✳</span>
+          <Image className="brand-mark" src="/monk.webp" alt="" width={40} height={40} unoptimized />
           <span>Calorie<span className="brand-accent">Buddha</span></span>
         </div>
         {screen === "diary" ? <nav className="header-actions" aria-label="Diary screens"><button className="screen-button" type="button" onClick={() => openScreen("week")}>Week</button><button className="screen-button" type="button" onClick={() => openScreen("memories")}>Saved</button></nav> : <button className="screen-button" type="button" onClick={() => openScreen("diary")}><Arrow direction="left" /> Diary</button>}
@@ -246,7 +245,28 @@ export default function MealDiary() {
           </div>
         </nav>
 
-        {activeDate ? <NutritionPanel key={activeDate} date={activeDate} input={{ note: diary.value, shake: "", labels: "", references: account ? undefined : estimationMemories(diary.value, memories.versions) }} onClarify={focusDiary} onAddCorrection={appendDiary} memories={memories} ready={diaryReady && memories.ready} targets={targets.targets?.enabled ? targets.targets : undefined}>{noteEditor}</NutritionPanel> : noteEditor}
+        {activeDate ? (
+          <NutritionPanel
+            key={activeDate}
+            date={activeDate}
+            input={{
+              note: diary.value,
+              shake: "",
+              labels: "",
+              references: account ? undefined : estimationMemories(diary.value, memories.versions),
+            }}
+            onClarify={focusDiary}
+            onAddCorrection={appendDiary}
+            memories={memories}
+            ready={diaryReady && memories.ready}
+            targets={targets.targets?.enabled ? targets.targets : undefined}
+            voice={account && screen === "diary" && (
+              <VoiceDictation ready={diaryReady} captureAnchor={captureVoiceAnchor} onTranscript={addVoiceText} />
+            )}
+          >
+            {noteEditor}
+          </NutritionPanel>
+        ) : <section className="note-card" aria-labelledby="note-label">{noteEditor}</section>}
       </div>
 
       <div className="memory-screen" hidden={screen !== "memories"}>
