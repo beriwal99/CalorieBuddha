@@ -149,9 +149,12 @@ export class EstimateValidationError extends Error {
 export function expandReuseDecisions(value: unknown): unknown {
   if (!value || typeof value !== "object" || !("items" in value) || !Array.isArray(value.items)) return value;
   return { ...value, items: value.items.map((item: unknown) => {
-    if (!item || typeof item !== "object" || !("reuseIndex" in item) || item.reuseIndex == null || !("name" in item) || !("status" in item) || !("memoryIds" in item) || Object.keys(item).length !== 4) return item;
-    // The model's exact-reuse branch only selects a candidate. Expand it for the existing validator.
-    return { ...item, portion: "", nutrients: null, assumption: "", clarification: null, source: "estimate", sourceUrls: [], basisIndex: null, calculationDetails: null };
+    if (!item || typeof item !== "object" || !("name" in item) || !("status" in item) || !("memoryIds" in item) || Object.keys(item).length !== 4) return item;
+    // Expand compact selections and questions before validating the stored format.
+    const defaults = { portion: "", nutrients: null, assumption: "", source: "estimate", sourceUrls: [], basisIndex: null, calculationDetails: null };
+    if ("reuseIndex" in item && item.reuseIndex != null) return { ...defaults, ...item, clarification: null };
+    if ("clarification" in item && typeof item.clarification === "string") return { ...defaults, ...item, reuseIndex: null };
+    return item;
   }) };
 }
 
