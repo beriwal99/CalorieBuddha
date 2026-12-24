@@ -1,5 +1,6 @@
 import { searchTerms, type MemoryVersion } from "./memory";
 import { combineDiary, diaryWorkflowVersion, isNutritionEstimate, type CalculationMemoryDependency, type DatedEstimateRecord, type FoodEstimate, type NutritionEstimate, type NutritionInput, type SavedEstimate } from "./nutrition";
+import { normalizeSearchCharacters, romanizeDevanagari } from "./script-search";
 
 type PreviousEstimate = { estimate_id: string; payload: SavedEstimate; entry_date?: string };
 type Candidate = { index: number; item: FoodEstimate; canReuse: boolean };
@@ -9,12 +10,28 @@ type ReuseDecision = FoodEstimate & { reuseIndex?: number | null; basisIndex?: n
 export const historicalRecordLimit = 180;
 const historyStopWords = new Set(["ate", "eaten", "planned", "planning", "later", "today", "tomorrow", "yesterday", "breakfast", "lunch", "dinner", "snack", "update", "actually", "cooked", "khaya", "khaye", "kha", "phir", "bana", "hua"]);
 
-function foodTerms(text: string) {
-  return new Set([...searchTerms(text)].filter((word) => !historyStopWords.has(word)));
+function foodTerms(text: string, script: "romanized" | "original" = "romanized") {
+  return new Set([...searchTerms(text, false, script)].filter((word) => !historyStopWords.has(word)));
+}
+
+function calculationNames(item: FoodEstimate) {
+  const details = item.calculationDetails;
+  return details ? [item.name, details.name, ...details.aliases] : [item.name];
+}
+
+export function withRomanizedCalculationAliases(item: FoodEstimate): FoodEstimate {
+  const details = item.calculationDetails;
+  if (!details || (item.calculationMethod !== "fresh" && item.calculationMethod !== "scaled")) return item;
+  const aliases = new Set(details.aliases);
+  for (const name of calculationNames(item)) {
+    const latin = romanizeDevanagari(name).trim().toLowerCase();
+    if (latin && latin.length <= 200 && latin !== normalizeSearchCharacters(name).trim().toLowerCase()) aliases.add(latin);
+  }
+  return { ...item, calculationDetails: { ...details, aliases: [...aliases].slice(0, 20) } };
 }
 
 function memoryDependencies(item: FoodEstimate, references: MemoryVersion[]) {
-  const identity = `${item.name} ${item.calculationDetails?.name ?? ""} ${item.calculationDetails?.aliases.join(" ") ?? ""}`;
+  const identity = calculationNames(item).join(" ");
   function matches(memory: MemoryVersion, text: string) {
     const terms = foodTerms(text);
     const subject = memory.name || memory.content.split(/\b(?:holds?|contains?|has|is|per|with)\b|[:;\n]/i)[0];
@@ -42,7 +59,7 @@ function canReuseItem(item: FoodEstimate, oldReferences: MemoryVersion[], refere
 
 export function calculationQueryTerms(note: string, references: MemoryVersion[]) {
   const expanded = `${note}\n${references.filter((memory) => memory.kind === "meal").map((memory) => `${memory.name} ${memory.aliases.join(" ")} ${memory.content}`).join("\n")}`;
-  return [...foodTerms(expanded)];
+  return [...new Set([...foodTerms(expanded), ...foodTerms(expanded, "original")])];
 }
 
 export function catalogEstimateContext(rows: unknown[], references: MemoryVersion[], sameDay: ReturnType<typeof previousEstimateContext> = null): HistoricalCandidate[] {
@@ -84,10 +101,12 @@ export function historicalEstimateContext(note: string, references: MemoryVersio
     if (estimate.workflowVersion !== diaryWorkflowVersion) continue;
     const oldReferences = estimate.references ?? record.payload.input.references ?? [];
     for (const [itemIndex, item] of estimate.items.entries()) {
-      const words = [...foodTerms(item.name)];
-      const overlap = words.filter((word) => terms.has(word));
-      if (!overlap.length || !canReuseItem(item, oldReferences, references)) continue;
-      const score = overlap.length * 2 + (overlap.length === words.length ? 3 : 0);
+      const score = Math.max(...calculationNames(item).map((name) => {
+        const words = [...foodTerms(name)];
+        const overlap = words.filter((word) => terms.has(word)).length;
+        return overlap ? overlap * 2 + (overlap === words.length ? 3 : 0) : 0;
+      }));
+      if (!score || !canReuseItem(item, oldReferences, references)) continue;
       ranked.push({ score, candidate: { item, canReuse: true, entryDate: record.entry_date, estimateId: record.estimate_id, itemIndex } });
     }
   }

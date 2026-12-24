@@ -1,3 +1,5 @@
+import { normalizeSearchCharacters, romanizeDevanagari } from "./script-search";
+
 export type MemoryKind = "meal" | "label" | "measurement";
 export type MemoryVersion = {
   memory_id: string;
@@ -30,16 +32,21 @@ export const usualShakeId = "b6bd10e4-23aa-4fef-9ea5-6c1eaf72a306";
 export const legacyLabelId = "b6bd10e4-23aa-4fef-9ea5-6c1eaf72a307";
 const ignored = new Set("a an the my our your i it is are was have has had to of for with and or in on about approx approximately around standard size one two three g gm grams gram kg ml litre liter cup serving servings scoop kcal calories protein carbs carbohydrate fat nutrient nutrition label per contains holds made from after removed during usual regular saved recipe product food meal large small medium brand unflavoured plain home homemade family ghar gharwala hamare hamara humare humara mere mera meri hamesha bana hua".split(" "));
 
-function normalize(text: string) {
-  return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()
+function normalize(text: string, script: "romanized" | "original" = "romanized") {
+  const value = script === "romanized" ? romanizeDevanagari(text) : normalizeSearchCharacters(text);
+  return value.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()
     .replace(/\b(?:bhar|bharke|bhaar)\s*(?:paet|pet|pait|peit)\b|\b(?:paet|pet|pait|peit)\s*bharke\b/g, "bhar pet")
     .replace(/\b(?:pohaa|pohe)\b/g, "poha")
     .replace(/\b(?:katorii|katoris|katoriyaa|katoriyan)\b/g, "katori");
 }
 
-export function searchTerms(text: string, measurement = false) {
-  return new Set(normalize(text).split(/\s+/).map((word) => word.replace(/^(katori|bowl|cup|scoop|glass)s$/, "$1"))
-    .filter((word) => word.length > 2 && (!ignored.has(word) || (measurement && ["cup", "scoop", "glass"].includes(word))) && !/^\d/.test(word)));
+function termsFromNormalized(text: string, measurement: boolean) {
+  return new Set(text.split(/\s+/).map((word) => word.replace(/^(katori|bowl|cup|scoop|glass)s$/, "$1"))
+    .filter((word) => word.length > 2 && (!ignored.has(word) || (measurement && ["cup", "scoop", "glass"].includes(word))) && !/^\p{N}/u.test(word)));
+}
+
+export function searchTerms(text: string, measurement = false, script: "romanized" | "original" = "romanized") {
+  return termsFromNormalized(normalize(text, script), measurement);
 }
 
 export function memoryName(memory: Pick<MemoryVersion, "name" | "content">) {
@@ -65,17 +72,25 @@ export function latestMemories(versions: MemoryVersion[]) {
   return Array.from(current.values());
 }
 
-function relevance(memory: MemoryVersion, text: string) {
-  const normalized = ` ${normalize(text)} `;
-  const phrases = [memory.name, ...memory.aliases].map(normalize).filter(Boolean);
-  if (phrases.some((phrase) => normalized.includes(` ${phrase} `))) return 10;
-  const queryWords = searchTerms(text, memory.kind === "measurement");
+function memoryQuery(text: string) {
+  const normalized = normalize(text);
+  return {
+    phrase: ` ${normalized} `,
+    words: termsFromNormalized(normalized, false),
+    measurementWords: termsFromNormalized(normalized, true),
+  };
+}
+
+function relevance(memory: MemoryVersion, query: ReturnType<typeof memoryQuery>) {
+  const phrases = [memory.name, ...memory.aliases].map((phrase) => normalize(phrase)).filter(Boolean);
+  if (phrases.some((phrase) => query.phrase.includes(` ${phrase} `))) return 10;
+  const queryWords = memory.kind === "measurement" ? query.measurementWords : query.words;
   const subject = memory.name || memory.content.split(/\b(?:holds?|contains?|has|is|per|with)\b|[:;\n]/i)[0];
   const subjectWords = searchTerms([subject, ...memory.aliases].join(" "), memory.kind === "measurement");
   const overlap = [...subjectWords].filter((word) => queryWords.has(word));
   if (memory.kind === "measurement" && overlap.length) return 6 + overlap.length;
   if (overlap.length >= 2) return 4 + overlap.length;
-  if (memory.kind === "meal" && overlap.length && /\b(?:my|usual|regular|saved|mera|meri|mere|hamara|hamare|humara|ghar|gharwala|roz|hamesha|apna|apni)\b/i.test(text)) return 4;
+  if (memory.kind === "meal" && overlap.length && /\b(?:my|usual|regular|saved|mera|meri|mere|hamara|hamare|humara|ghar|gharwala|roz|hamesha|apna|apni)\b/.test(query.phrase)) return 4;
   if (memory.kind === "label" && overlap.length && overlap[0] === [...subjectWords][0]) return 4;
   if (subjectWords.size === 1 && overlap.length === 1) return 5;
   return 0;
@@ -84,12 +99,13 @@ function relevance(memory: MemoryVersion, text: string) {
 // Resolve names first, then labels used by the matching recipes. No unrelated labels are sent.
 export function relevantMemories(note: string, versions: MemoryVersion[]) {
   const current = latestMemories(versions);
-  const direct = current.map((memory) => ({ memory, score: relevance(memory, note) }))
+  const query = memoryQuery(note);
+  const direct = current.map((memory) => ({ memory, score: relevance(memory, query) }))
     .filter(({ score }) => score > 0).sort((a, b) => b.score - a.score);
-  const mealText = direct.filter(({ memory }) => memory.kind === "meal").map(({ memory }) => memory.content).join("\n");
+  const mealQuery = memoryQuery(direct.filter(({ memory }) => memory.kind === "meal").map(({ memory }) => memory.content).join("\n"));
   const selected = new Map(direct.map(({ memory }) => [memory.memory_id, memory]));
   for (const memory of current) {
-    if (memory.kind === "label" && !selected.has(memory.memory_id) && relevance(memory, mealText)) selected.set(memory.memory_id, memory);
+    if (memory.kind === "label" && !selected.has(memory.memory_id) && relevance(memory, mealQuery)) selected.set(memory.memory_id, memory);
   }
   // Preserve complete references, with a hard bound on the amount of text sent per request.
   const result: MemoryVersion[] = [];
