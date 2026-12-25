@@ -104,39 +104,54 @@ textarea::placeholder { color: #778078; opacity: 1; }
 .sticky-nutrition { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--background); padding: 8px 0 10px; }
 .summary-status { display: block; width: fit-content; margin: 0 0 5px auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .summary-status.is-outdated { color: #795723; background: #f8ebcd; border-radius: 5px; padding: 2px 6px; font-weight: 650; }
-.nutrition-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 9px; margin-top: 12px; }
-.nutrition-total { display: flex; flex-direction: column; gap: 5px; border: 1px solid #d8e0d5; background: #edf2e9; border-radius: 13px; padding: 11px 10px; }
-.nutrition-total + .nutrition-total { background: #f6f2e6; border-color: #e6decb; }
-.total-label { font-size: 13px; font-weight: 650; }
-.nutrition-total strong { font-size: clamp(25px, 7vw, 32px); letter-spacing: -1px; line-height: 1.02; overflow-wrap: anywhere; }
-.nutrition-total strong small { font-size: 12px; letter-spacing: 0; font-weight: 500; }
-.macro-line { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 13px; line-height: 1.5; color: var(--muted); }
-.macro-line > span { white-space: nowrap; }
-.macro-line b { color: var(--ink); font-weight: 650; }
-.partial-label { font-size: 11px; color: #963e2e; }
-.compact-totals { display: grid; gap: 5px; }
-.compact-totals .nutrition-total {
-  flex-direction: row;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
+.nutrition-grid, .compact-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  align-items: start;
+  gap: 8px;
 }
-.compact-totals .total-label { font-size: 12px; }
-.compact-totals:has(.nutrition-total + .nutrition-total) .total-label { min-width: 56px; }
-.compact-totals .nutrition-total strong { font-size: 19px; white-space: nowrap; }
-.compact-totals .nutrition-total strong small { font-size: 11px; }
-.compact-totals .macro-line { margin-left: auto; }
-.compact-totals .partial-label { width: 100%; }
-.remaining-targets { font-size: 13px; }
-.remaining-targets > summary { padding-block: 11px; font-size: 13px; }
-.remaining-targets > summary::before { top: 16px; }
-.remaining-targets > div { padding: 6px 12px; }
-.sticky-nutrition:has(.remaining-targets[open]) { position: static; }
-.calorie-target { color: var(--muted); font-weight: 600; }
-.target-remaining { display: flex; flex-wrap: wrap; gap: 3px 7px; margin-top: 2px; padding-top: 4px; border-top: 1px solid #26382c18; color: var(--muted); font-size: 12px; line-height: 1.45; }
-.target-remaining > span { white-space: nowrap; }
+.nutrition-grid { margin-top: 12px; }
+.nutrition-total {
+  background: #edf2e9;
+  border: 1px solid #d3dfd0;
+  border-radius: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nutrition-total + .nutrition-total { background: #f6f2e6; border-color: #e6decb; }
+.nutrition-total:is(div), .nutrition-total > summary {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  color: var(--ink);
+  font-weight: 400;
+  border-radius: inherit;
+}
+.nutrition-total > summary::before { left: auto; right: 15px; top: 15px; }
+.nutrition-total > summary:active { background: #26382c08; }
+.total-label { font-size: 13px; font-weight: 650; padding-right: 15px; }
+.calories { font-size: clamp(24px, 7vw, 32px); letter-spacing: -1px; line-height: 1.05; }
+.calories small { font-size: 12px; letter-spacing: 0; font-weight: 500; }
+.calorie-target { color: #556459; white-space: nowrap; }
+.macro-line {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #556459;
+}
+.macro-line b { display: block; font-size: 15px; color: var(--ink); font-weight: 650; }
+.partial-label { font-size: 12px; color: #963e2e; }
+.sticky-nutrition:has(details[open]) { position: static; }
+.target-remaining {
+  margin: 0 12px;
+  padding: 10px 0 12px;
+  border-top: 1px solid #26382c22;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.target-remaining > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 6px; margin-top: 6px; }
 .target-remaining .target-over { color: #963e2e; font-weight: 650; }
 .section-hint { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 11px 0 0; }
 .totals-hint { font-size: 11.5px; margin-top: 8px; }
@@ -199,9 +214,6 @@ textarea::placeholder { color: #778078; opacity: 1; }
 .history-calories { display: flex; flex-wrap: wrap; gap: 4px 10px; font-weight: 500; font-size: 12px; margin: 5px 0 0; color: var(--ink); }
 .history-body { border-top: 1px solid var(--line); padding: 0 0 12px; }
 .history-body h4 { margin: 15px 0 8px; font-size: 13px; }
-.history-totals .nutrition-total { padding: 9px 8px; }
-.history-totals .nutrition-total strong { font-size: clamp(20px, 6vw, 25px); }
-.history-totals .macro-line { font-size: 11px; }
 
 .date-nav { display: grid; grid-template-columns: 108px minmax(0, 1fr) 108px; align-items: center; gap: 5px; margin: 10px 0 6px; }
 .date-nav button { min-height: 44px; border-radius: 10px; font-size: 13px; font-weight: 650; }
@@ -339,12 +351,16 @@ textarea::placeholder { color: #778078; opacity: 1; }
   .brand-mark { width: 32px; height: 32px; }
 }
 
-@media (max-width: 540px) {
-  .compact-totals .macro-line { width: 100%; justify-content: space-between; gap: 4px; font-size: 12px; }
+@media (max-width: 400px) {
+  .nutrition-total:is(div), .nutrition-total > summary { padding: 10px; }
+  .nutrition-total:has(+ .nutrition-total) .macro-line, .nutrition-total + .nutrition-total .macro-line { font-size: 11px; }
+  .macro-line b { font-size: 14px; }
 }
 
-@media (max-width: 380px) {
-  .compact-totals .macro-line > span { display: grid; }
+@media (max-width: 365px) {
+  .nutrition-total:has(+ .nutrition-total) .calorie-target,
+  .nutrition-total + .nutrition-total .calorie-target { display: block; margin-top: 3px; }
+  .macro-line b { font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -354,5 +370,7 @@ textarea::placeholder { color: #778078; opacity: 1; }
 
 @media (max-width: 639px) and (max-height: 500px) {
   .sticky-nutrition { padding: 4px 0 6px; }
-  .compact-totals .nutrition-total { padding-block: 6px; }
+  .nutrition-total:is(div), .nutrition-total > summary { padding-block: 6px; gap: 2px; }
+  .calories { font-size: 21px; }
+  .macro-line { margin-top: 0; }
 }

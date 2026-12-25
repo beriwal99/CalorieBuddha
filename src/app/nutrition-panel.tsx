@@ -13,14 +13,19 @@ const macroLabels = { protein: "Protein", carbs: "Carbs", fat: "Fat" };
 const macroFields = ["protein", "carbs", "fat"] as const;
 
 function TargetRemaining({ totals, targets, partial }: { totals: Nutrients; targets: DailyTargets; partial: boolean }) {
-  return <div className="target-remaining" aria-label={partial ? "Remaining targets based on counted foods" : "Remaining targets"}>
+  return <div className="target-remaining">
+    <strong>{partial ? "Daily targets · counted foods only" : "Daily targets"}</strong>
     {targetFields.map((field) => {
       const target = targets[field];
       if (target === null) return null;
       const difference = Math.round((target - totals[field]) * 10) / 10;
       const over = difference < 0;
       const value = Math.abs(difference).toLocaleString(undefined, { maximumFractionDigits: 1 });
-      return <span key={field} className={over ? "target-over" : undefined}>{field !== "calories" && macroLabels[field] + " "}{value}{field === "calories" ? " kcal" : "g"} {over ? "over" : "left"}</span>;
+      const unit = field === "calories" ? "kcal" : "g";
+      return <div key={field}>
+        <span>{field === "calories" ? "Calories" : macroLabels[field]} · {target.toLocaleString()} {unit}</span>
+        <span className={over ? "target-over" : undefined}>{value} {unit} {over ? "over" : "left"}</span>
+      </div>;
     })}
   </div>;
 }
@@ -29,20 +34,28 @@ function Total({ label, summary, targets }: { label: string; summary: ReturnType
   const { totals, missing, count } = summary;
   const hasValues = missing < count;
   const amount = (field: keyof Nutrients) => hasValues ? Math.round(totals[field]).toLocaleString() : "—";
-  const goal = (field: keyof Nutrients) => targets?.[field]?.toLocaleString(undefined, { maximumFractionDigits: 2 });
-  return (
-    <div className="nutrition-total">
+  const content = (
+    <>
       <span className="total-label">{label}</span>
-      <strong>{amount("calories")}<small>{goal("calories") && <span className="calorie-target"> / {goal("calories")}</span>} kcal</small></strong>
+      <strong className="calories">{amount("calories")}<small> kcal</small>
+        {hasValues && targets?.calories && <small className="calorie-target"> of {targets.calories.toLocaleString()}</small>}
+      </strong>
       <span className="macro-line">
         {macroFields.map((field) => (
           <span key={field}>
-            {macroLabels[field]} <span><b>{amount(field)}{hasValues && !goal(field) && "g"}</b>{goal(field) && `/${goal(field)}g`}</span>
+            {macroLabels[field]} <b>{amount(field)}{hasValues && " g"}</b>
           </span>
         ))}
       </span>
       {missing > 0 && <span className="partial-label">{missing} item{missing === 1 ? "" : "s"} excluded</span>}
-    </div>
+    </>
+  );
+  if (!targets || !hasValues) return <div className="nutrition-total">{content}</div>;
+  return (
+    <details className="nutrition-total">
+      <summary>{content}</summary>
+      <TargetRemaining totals={totals} targets={targets} partial={missing > 0} />
+    </details>
   );
 }
 
@@ -56,14 +69,6 @@ function dailyTotals(items: FoodEstimate[]) {
   const differs = eaten.missing !== projected.missing ||
     targetFields.some((field) => eaten.totals[field] !== projected.totals[field]);
   return { eaten, projected: differs ? projected : null };
-}
-
-function RemainingTargets({ summary, targets, label }: { summary: ReturnType<typeof sumNutrition>; targets: DailyTargets; label: string }) {
-  if (summary.count === summary.missing) return null;
-  return <div>
-    <strong>{label}</strong>
-    <TargetRemaining totals={summary.totals} targets={targets} partial={summary.missing > 0} />
-  </div>;
 }
 
 function MemoryReference({ reference }: { reference: MemoryVersion }) {
@@ -109,7 +114,7 @@ function PreviousEstimate({ record }: { record: EstimateRecord }) {
       <div className="history-body">
         <div className="nutrition-grid history-totals">
           <Total label="Eaten" summary={eaten} />
-          {projected && <Total label="Projected total" summary={projected} />}
+          {projected && <Total label="Projected" summary={projected} />}
         </div>
         <h4>Diary at the time</h4>
         <p className="memory-content">{input.note}</p>
@@ -199,7 +204,6 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
   const plannedSummary = sumNutrition(planned);
   const totals = dailyTotals(projected);
   const status = pending ? "Estimating…" : outdated ? "Outdated" : !history.ready ? "Loading…" : null;
-  const showTargets = targets && estimated.length > 0;
   const estimateId = history.records[0]?.estimate_id;
   const occurrence = (item: FoodEstimate) => projected.filter((other) => other.name.toLowerCase() === item.name.toLowerCase()).length > 1 ? projected.indexOf(item) + 1 : undefined;
 
@@ -211,11 +215,6 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
           <Total label="Eaten" summary={totals.eaten} targets={targets} />
           {totals.projected && <Total label="Projected" summary={totals.projected} targets={targets} />}
         </div>}
-        {showTargets && <details className="remaining-targets">
-          <summary>Daily targets</summary>
-          <RemainingTargets label="Eaten" summary={totals.eaten} targets={targets} />
-          {totals.projected && <RemainingTargets label="Projected" summary={totals.projected} targets={targets} />}
-        </details>}
       </section>}
 
       <section className="note-card" aria-labelledby="note-label">
