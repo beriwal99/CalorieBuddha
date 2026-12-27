@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useSyncExternalStore, useState, useEffect, useRef, useMemo } from "react";
+import { useSyncExternalStore, useState, useEffect, useRef } from "react";
 import { combineDiary } from "@/lib/nutrition";
 import { estimationMemories, memoryName, type MemoryVersion } from "@/lib/memory";
 import { useLocalText } from "./use-local-text";
@@ -14,7 +14,7 @@ import { useCloudDiary } from "./use-cloud-diary";
 import { useMemories } from "./use-memories";
 import { useTargets } from "./use-targets";
 import TargetsPanel from "./targets-panel";
-import WeekPanel from "./week-panel";
+import TrendsPanel from "./trends-panel";
 import MemoryPanel from "./memory-panel";
 import { importBrowserData } from "./import-browser-data";
 
@@ -108,9 +108,8 @@ export default function MealDiary() {
   const targets = useTargets();
   const [importing, setImporting] = useState(false);
   const [importMessage, setImportMessage] = useState("");
-  const [screen, setScreen] = useState<"diary" | "memories" | "week">("diary");
+  const [screen, setScreen] = useState<"diary" | "memories" | "trends">("diary");
   const today = useSyncExternalStore(subscribeToDay, () => dateKey(new Date()), () => "");
-  const weekDates = useMemo(() => today ? Array.from({ length: 7 }, (_, index) => adjacentDate(today, index - 6)) : [], [today]);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [recentSave, setRecentSave] = useState<{ date: string; time: number } | null>(null);
   const noteField = useRef<HTMLTextAreaElement>(null);
@@ -153,7 +152,7 @@ export default function MealDiary() {
     openScreen("diary");
   }
 
-  function openScreen(next: "diary" | "memories" | "week") {
+  function openScreen(next: "diary" | "memories" | "trends") {
     setScreen(next);
     window.scrollTo({ top: 0 });
   }
@@ -232,7 +231,7 @@ export default function MealDiary() {
           <Image className="brand-mark" src="/monk.webp" alt="" width={40} height={40} unoptimized />
           <span>Calorie<span className="brand-accent">Buddha</span></span>
         </div>
-        {screen === "diary" ? <nav className="header-actions" aria-label="Diary screens"><button className="screen-button" type="button" onClick={() => openScreen("week")}>Week</button><button className="screen-button" type="button" onClick={() => openScreen("memories")}>Saved</button></nav> : <button className="screen-button" type="button" onClick={() => openScreen("diary")}><Arrow direction="left" /> Diary</button>}
+        {screen === "diary" ? <nav className="header-actions" aria-label="Diary screens"><button className="screen-button" type="button" onClick={() => openScreen("trends")}>Trends</button><button className="screen-button" type="button" onClick={() => openScreen("memories")}>Saved</button></nav> : <button className="screen-button" type="button" onClick={() => openScreen("diary")}><Arrow direction="left" /> Diary</button>}
       </header>
 
       <div className="diary-view" hidden={screen !== "diary"}>
@@ -278,7 +277,7 @@ export default function MealDiary() {
           <button type="button" className="secondary-button logout-button" onClick={() => account.client.auth.signOut()}>Log out</button>
         </section>}
       </div>
-      {screen === "week" && <WeekPanel dates={weekDates} targets={targets.targets?.enabled ? targets.targets : undefined} />}
+      {screen === "trends" && today && <TrendsPanel today={today} onSelect={(date) => { setChosenDate(date); openScreen("diary"); }} targets={targets.targets?.enabled ? targets.targets : undefined} />}
       <p className="storage-caption">{account ? "Private account · synced across devices" : "Stored on this browser"}</p>
     </main>
   );

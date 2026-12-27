@@ -39,7 +39,7 @@ details > summary:active { background: #e9ede5; }
 }
 
 @keyframes screen-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-.diary-view:not([hidden]), .memory-screen:not([hidden]), .week-screen { animation: screen-enter 180ms ease-out; }
+.diary-view:not([hidden]), .memory-screen:not([hidden]), .trend-screen { animation: screen-enter 180ms ease-out; }
 
 .diary {
   width: 100%;
@@ -296,28 +296,38 @@ textarea::placeholder { color: #778078; opacity: 1; }
 .target-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .target-inputs label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; min-width: 0; }
 .target-inputs input { width: 100%; min-height: 44px; min-width: 0; border: 1px solid var(--line); border-radius: 9px; padding: 9px; background: #fffefa; color: var(--ink); font-size: 16px; font-weight: 400; }
-.week-date-range { color: var(--muted); font-size: 12px; text-align: right; }
-.week-averages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
-.week-averages > div { display: grid; gap: 5px; min-width: 0; padding: 11px 12px; border: 1px solid #d8e0d5; border-radius: 11px; background: #edf2e9; }
-.week-averages > div > span { color: var(--muted); font-size: 12px; font-weight: 600; }
-.week-averages strong { font-size: 22px; letter-spacing: -0.5px; line-height: 1.15; overflow-wrap: anywhere; }
-.week-averages small { font-size: 12px; font-weight: 500; letter-spacing: 0; }
-.week-chart-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 24px 0 15px; }
-.week-chart-heading h3 { margin: 0; font-size: 15px; }
-.week-target-label { color: var(--accent); font-size: 11px; white-space: nowrap; }
-.week-plot { position: relative; height: 155px; border-bottom: 1px solid var(--line); }
-.week-bars, .week-axis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.week-bars { height: 100%; }
-.week-bar-column { display: flex; justify-content: center; align-items: flex-end; height: 100%; }
-.week-bar { width: 68%; min-height: 3px; background: var(--accent); border-radius: 5px 5px 0 0; }
-.week-bar.is-partial { background: #7d9d87; }
-.week-missing-bar { width: 65%; border-bottom: 2px dashed var(--line); }
-.week-target-line { position: absolute; left: 0; right: 0; border-top: 1.5px dashed #6e765a; z-index: 1; pointer-events: none; }
-.week-axis { margin-top: 8px; }
-.week-axis > div { display: grid; gap: 3px; text-align: center; min-width: 0; }
-.week-axis span { color: var(--muted); font-size: 11px; }
-.week-axis strong { font-size: 10px; font-weight: 600; overflow-wrap: anywhere; }
-.week-note { margin-top: 15px; font-size: 11px; }
+.trend-date-range { font-weight: 500; color: var(--muted); font-size: 12px; text-align: right; }
+.trend-averages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.trend-averages > div { display: grid; gap: 5px; min-width: 0; padding: 11px 12px; border: 1px solid #d8e0d5; border-radius: 11px; background: #edf2e9; }
+.trend-averages > div > span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.trend-averages strong { font-size: 22px; letter-spacing: -0.5px; line-height: 1.15; overflow-wrap: anywhere; }
+.trend-averages small { font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.trend-chart-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 24px 0 15px; }
+.trend-chart-heading h3 { margin: 0; font-size: 15px; }
+.trend-target-label { color: var(--accent); font-size: 11px; white-space: nowrap; }
+.trend-plot { position: relative; height: 155px; border-bottom: 1px solid var(--line); }
+.trend-bars, .trend-axis { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); gap: 4px; }
+.trend-bars { height: 100%; }
+.trend-switch { display: flex; gap: 5px; padding: 4px; background: var(--background); border-radius: 13px; }
+.trend-switch button { flex: 1; border: 0; border-radius: 10px; background: transparent; color: var(--accent); font-size: 13px; font-weight: 650; min-height: 42px; }
+.trend-switch button[aria-pressed="true"] { color: white; background: var(--accent); }
+.trend-month { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+.trend-month h2 { font-size: 17px; margin: 0; }
+.trend-selection { display: grid; gap: 6px; margin-top: 14px; font-size: 13px; }
+.trend-selection button { justify-self: start; }
+.monthly .trend-bars, .monthly .trend-axis { gap: 0; }
+.monthly .trend-bar { width: 75%; border-radius: 3px 3px 0 0; }
+.trend-bar-column[aria-pressed="true"] { background: #e3eadc; }
+.trend-bar-column { border: 0; padding: 0; background: transparent; display: flex; justify-content: center; align-items: flex-end; height: 100%; }
+.trend-bar { width: 68%; min-height: 3px; background: var(--accent); border-radius: 5px 5px 0 0; }
+.trend-bar.is-partial { background: #7d9d87; }
+.trend-missing-bar { width: 65%; border-bottom: 2px dashed var(--line); }
+.trend-target-line { position: absolute; left: 0; right: 0; border-top: 1.5px dashed #6e765a; z-index: 1; pointer-events: none; }
+.trend-axis { margin-top: 8px; }
+.trend-axis > div { display: grid; gap: 3px; text-align: center; min-width: 0; }
+.trend-axis span { color: var(--muted); font-size: 11px; }
+.trend-axis strong { font-size: 10px; font-weight: 600; overflow-wrap: anywhere; }
+.trend-note { margin-top: 15px; font-size: 11px; }
 .auth-title { font-size: clamp(32px, 9vw, 45px); letter-spacing: -1px; }
 .auth-card > .secondary-button { width: 100%; margin-top: 12px; }
 .password-field { position: relative; }
@@ -340,7 +350,7 @@ textarea::placeholder { color: #778078; opacity: 1; }
 
 @media (max-width: 350px) {
   .diary { padding-inline: 14px; }
-  .brand { font-size: 17px; gap: 5px; }
+  .brand { font-size: 16px; gap: 5px; }
   .header-actions { gap: 4px; }
   .header-actions .screen-button { padding-inline: 8px; }
   .date-nav { grid-template-columns: 98px minmax(0, 1fr) 98px; gap: 4px; }
