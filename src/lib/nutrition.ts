@@ -60,6 +60,7 @@ export type NutritionEstimate = {
 };
 
 export type SavedEstimate = {
+  cleared?: boolean;
   input: NutritionInput;
   estimate: NutritionEstimate;
 };

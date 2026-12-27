@@ -32,7 +32,7 @@ function TargetRemaining({ totals, targets, partial }: { totals: Nutrients; targ
 
 function Total({ label, summary, targets }: { label: string; summary: ReturnType<typeof sumNutrition>; targets?: DailyTargets }) {
   const { totals, missing, count } = summary;
-  const hasValues = missing < count;
+  const hasValues = count === 0 || missing < count;
   const amount = (field: keyof Nutrients) => hasValues ? Math.round(totals[field]).toLocaleString() : "—";
   const content = (
     <>
@@ -162,15 +162,36 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
   const account = useAccount();
   const history = useEstimates(date);
   const saved = history.records[0]?.payload;
+  const cleared = saved?.cleared === true;
+  const previous = history.records.slice(1).filter(record => !record.payload.cleared);
   const hasFood = Boolean(input.note.trim());
+  const canClear = !hasFood && !!saved && !cleared;
   const oldWorkflow = Boolean(saved && saved.estimate.workflowVersion !== diaryWorkflowVersion);
   const current = saved?.estimate ?? null;
   const outdated = Boolean(saved && (oldWorkflow || !sameInput(saved.input, input)));
   const [pending, setPending] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => () => request.current?.abort(), []);
+
+  async function clearEstimate() {
+    if (hasFood || cleared || pending || clearing) return;
+    setClearing(true);
+    setError("");
+    try {
+      await history.clear({
+        cleared: true,
+        input: { note: input.note, shake: "", labels: "" },
+        estimate: { items: [], notes: [], workflowVersion: diaryWorkflowVersion },
+      });
+    } catch {
+      setError("Could not clear the estimate. Please try again.");
+    } finally {
+      setClearing(false);
+    }
+  }
 
   async function estimate() {
     const controller = new AbortController();
@@ -203,7 +224,7 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
   const estimated = projected.filter((item): item is FoodEstimate & { nutrients: Nutrients } => item.status !== "unclear" && item.nutrients !== null);
   const plannedSummary = sumNutrition(planned);
   const totals = dailyTotals(projected);
-  const status = pending ? "Estimating…" : outdated ? "Outdated" : !history.ready ? "Loading…" : null;
+  const status = clearing ? "Clearing…" : pending ? "Estimating…" : outdated ? "Outdated" : !history.ready ? "Loading…" : cleared ? "Estimate cleared" : null;
   const estimateId = history.records[0]?.estimate_id;
   const occurrence = (item: FoodEstimate) => projected.filter((other) => other.name.toLowerCase() === item.name.toLowerCase()).length > 1 ? projected.indexOf(item) + 1 : undefined;
 
@@ -211,7 +232,7 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
     <div className="diary-content">
       {(projected.length > 0 || status) && <section className="sticky-nutrition" aria-label="Nutrition totals">
         {status && <span className={`summary-status${outdated && !pending ? " is-outdated" : ""}`} role="status">{status}</span>}
-        {projected.length > 0 && <div className="compact-totals">
+        {(projected.length > 0 || cleared) && <div className="compact-totals">
           <Total label="Eaten" summary={totals.eaten} targets={targets} />
           {totals.projected && <Total label="Projected" summary={totals.projected} targets={targets} />}
         </div>}
@@ -221,8 +242,8 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
         {children}
         <div className="note-actions">
           {voice}
-          <button className="estimate-button" type="button" onClick={estimate} disabled={pending || !ready || !hasFood || !history.ready}>
-            {pending ? "Estimating…" : current ? "Re-estimate" : "Estimate"}
+          <button className="estimate-button" type="button" onClick={canClear ? clearEstimate : estimate} disabled={pending || clearing || !ready || !history.ready || (!hasFood && !canClear)}>
+            {clearing ? "Clearing…" : pending ? "Estimating…" : canClear ? "Clear estimate" : current && !cleared ? "Re-estimate" : "Estimate"}
           </button>
         </div>
       </section>
@@ -232,7 +253,7 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
         <section className="nutrition-card" aria-label="Nutrition estimate details">
           {totals.projected && <p className="section-hint totals-hint">Projected = eaten + planned.</p>}
           {planned.length > 0 && <p className="planned-summary">Planned only: {plannedSummary.missing === plannedSummary.count ? "—" : Math.round(plannedSummary.totals.calories).toLocaleString()} kcal estimated{plannedSummary.missing > 0 ? " · incomplete" : ""}</p>}
-          {current.items.length === 0 && <p className="section-hint">No food entries were identified.</p>}
+          {!cleared && current.items.length === 0 && <p className="section-hint">No food entries were identified.</p>}
           {unresolved.length > 0 && (
             <details className="clarification-card clarification-details">
               <summary>{unresolved.length} {unresolved.length === 1 ? "entry needs" : "entries need"} clarification</summary>
@@ -283,10 +304,12 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
               )}
             </details>
           )}
+          {!cleared && <>
           <p className="section-hint estimate-attribution">{current.model === claudeNutritionModel ? "Estimated with Claude Haiku 5.5. " : current.model === nutritionModel ? "Estimated with GPT-6.1 Terra. " : ""}Values are approximate.</p>
           <EstimateUsageDetails estimate={current} />
+          </>}
           {!!current.references?.length && <details className="reference-details"><summary>Saved items referenced ({current.references.length})</summary>{current.references.map((reference) => <MemoryReference key={reference.memory_id} reference={reference} />)}</details>}
-          {history.records.length > 1 && <details className="reference-details previous-estimates"><summary>Previous estimates ({history.records.length - 1})</summary><div className="history-list">{history.records.slice(1).map((record) => <PreviousEstimate key={record.estimate_id} record={record} />)}</div></details>}
+          {previous.length > 0 && <details className="reference-details previous-estimates"><summary>Previous estimates ({previous.length})</summary><div className="history-list">{previous.map((record) => <PreviousEstimate key={record.estimate_id} record={record} />)}</div></details>}
         </section>
       )}
     </div>

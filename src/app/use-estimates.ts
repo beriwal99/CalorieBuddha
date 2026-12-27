@@ -66,15 +66,31 @@ export function useEstimates(date: string) {
     return () => { cancelled = true; window.removeEventListener("focus", load); };
   }, [client, userId, date]);
 
-  function save(payload: SavedEstimate, cloudId?: string, cloudTime?: string) {
-    const record: EstimateRecord = { estimate_id: cloudId ?? browserUuid(), created_at: cloudTime ?? new Date().toISOString(), payload };
+  function append(record: EstimateRecord) {
     if (!client) {
-      try {
-        localStorage.setItem(`caloriebuddha:estimate-history:${date}`, JSON.stringify([record, ...browserEstimateHistory(date)]));
-      } catch { setError("This estimate could not be saved in your browser."); }
+      localStorage.setItem(`caloriebuddha:estimate-history:${date}`, JSON.stringify([record, ...browserEstimateHistory(date)]));
     }
+    setError("");
     setRecords((previous) => [record, ...previous.filter((entry) => entry.estimate_id !== record.estimate_id)]);
   }
 
-  return { records, ready: loaded, error, save };
+  function save(payload: SavedEstimate, cloudId?: string, cloudTime?: string) {
+    try {
+      append({ estimate_id: cloudId ?? browserUuid(), created_at: cloudTime ?? new Date().toISOString(), payload });
+    } catch { setError("This estimate could not be saved in your browser."); }
+  }
+
+  async function clear(payload: SavedEstimate) {
+    const record: EstimateRecord = { estimate_id: browserUuid(), created_at: new Date().toISOString(), payload };
+    if (client) {
+      const { data, error } = await client.from("nutrition_estimates")
+        .insert({ user_id: userId, entry_date: date, estimate_id: record.estimate_id, payload })
+        .select("created_at").single();
+      if (error) throw error;
+      record.created_at = data.created_at;
+    }
+    append(record);
+  }
+
+  return { records, ready: loaded, error, save, clear };
 }
