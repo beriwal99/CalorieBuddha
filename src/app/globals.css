@@ -101,6 +101,7 @@ textarea::placeholder { color: #778078; opacity: 1; }
 .estimate-button, .secondary-button { min-height: 44px; border-radius: 11px; padding: 8px 12px; font-weight: 650; font-size: 14px; }
 .estimate-button { background: var(--accent); color: white; border: 1px solid var(--accent); }
 .estimate-button:disabled, .secondary-button:disabled { opacity: 0.55; }
+.diary-content { overflow-anchor: none; }
 .sticky-nutrition { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--background); padding: 8px 0 10px; }
 .summary-status { display: block; width: fit-content; margin: 0 0 5px auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .summary-status.is-outdated { color: #795723; background: #f8ebcd; border-radius: 5px; padding: 2px 6px; font-weight: 650; }
@@ -143,7 +144,12 @@ textarea::placeholder { color: #778078; opacity: 1; }
 }
 .macro-line b { display: block; font-size: 15px; color: var(--ink); font-weight: 650; }
 .partial-label { font-size: 12px; color: #963e2e; }
-.sticky-nutrition:has(details[open]) { position: static; }
+.sticky-nutrition:has(details[open]) {
+  max-height: 55vh;
+  max-height: 55dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
 .target-remaining {
   margin: 0 12px;
   padding: 10px 0 12px;
