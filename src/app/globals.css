@@ -314,6 +314,8 @@ textarea::placeholder { color: #778078; opacity: 1; }
 .trend-plot { position: relative; height: 155px; border-bottom: 1px solid var(--line); }
 .trend-bars, .trend-axis { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); gap: 4px; }
 .trend-bars { height: 100%; }
+.trend-today { display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; font-size: 14px; cursor: pointer; }
+.trend-today input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .trend-switch { display: flex; gap: 5px; padding: 4px; background: var(--background); border-radius: 13px; }
 .trend-switch button { flex: 1; border: 0; border-radius: 10px; background: transparent; color: var(--accent); font-size: 13px; font-weight: 650; min-height: 42px; }
 .trend-switch button[aria-pressed="true"] { color: white; background: var(--accent); }

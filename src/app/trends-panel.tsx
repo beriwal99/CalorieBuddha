@@ -23,12 +23,14 @@ function monthStart(month: string, offset: number) {
   return date.toLocaleDateString("sv-SE").slice(0, 7);
 }
 
-function rangeDates(today: string, month: string | null) {
+function rangeDates(today: string, month: string | null, includeToday: boolean) {
   const end = displayDate(today);
   if (month && month !== today.slice(0, 7)) {
     const first = displayDate(month + "-01");
     end.setFullYear(first.getFullYear(), first.getMonth() + 1, 0);
   }
+  if (!includeToday && (!month || month === today.slice(0, 7))) end.setDate(end.getDate() - 1);
+  if (month && month !== end.toLocaleDateString("sv-SE").slice(0, 7)) return [];
   const count = month ? end.getDate() : 7;
   return Array.from({ length: count }, (_, index) => {
     const date = new Date(end);
@@ -59,7 +61,9 @@ async function loadTrends(client: NonNullable<ReturnType<typeof useAccount>>["cl
 
 export default function TrendsPanel({ today, targets, onSelect }: { today: string; targets?: DailyTargets; onSelect: (date: string) => void }) {
   const [month, setMonth] = useState<string | null>(null);
-  const dates = useMemo(() => rangeDates(today, month), [today, month]);
+  const [includeToday, setIncludeToday] = useState(true);
+  const currentRange = !month || month === today.slice(0, 7);
+  const dates = useMemo(() => rangeDates(today, month, includeToday), [today, month, includeToday]);
   const [selected, setSelected] = useState<string | null>(null);
   const account = useAccount();
   const client = account?.client;
@@ -67,12 +71,16 @@ export default function TrendsPanel({ today, targets, onSelect }: { today: strin
   const [days, setDays] = useState<TrendDay[] | null>(null);
   const [error, setError] = useState("");
 
-  function changeRange(next: string | null) {
-    if (month === next) return;
-    setMonth(next);
+  function resetResults() {
     setDays(null);
     setError("");
     setSelected(null);
+  }
+
+  function changeRange(next: string | null) {
+    if (month === next) return;
+    setMonth(next);
+    resetResults();
   }
 
   useEffect(() => {
@@ -114,12 +122,20 @@ export default function TrendsPanel({ today, targets, onSelect }: { today: strin
       </div>
       {month ? <div className="trend-month">
         <button className="nav-button" aria-label="Previous month" onClick={() => changeRange(monthStart(month, -1))}>‹</button>
-        <h2 id="trend-title">{displayDate(dates[0]).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
+        <h2 id="trend-title">{displayDate(month + "-01").toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
         <button className="nav-button" aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => changeRange(monthStart(month, 1))}>›</button>
       </div> : <h2 id="trend-title" className="trend-date-range">{dateRange}</h2>}
+      {currentRange && <label className="trend-today">
+        <input type="checkbox" checked={includeToday} onChange={event => {
+          setIncludeToday(event.target.checked);
+          resetResults();
+        }} />
+        Include today
+      </label>}
       {error && <p className="save-error" role="alert">{error}</p>}
       {!days && !error && <p className="section-hint">Loading trends…</p>}
-      {days && <>
+      {days && !dates.length && <p className="section-hint">No earlier days this month.</p>}
+      {days && dates.length > 0 && <>
         <p className="section-hint">Daily eaten averages · {counted.length} of {dates.length} days counted</p>
         <div className="trend-averages">{targetFields.map((field) => <div key={field}><span>{labels[field]}</span><strong>{average(field)} <small>{field === "calories" ? "kcal" : "g"}</small></strong></div>)}</div>
         <div className="trend-chart-heading"><h3>Daily calories eaten</h3>{calorieTarget !== null && calorieTarget !== undefined && <span className="trend-target-label">Target {calorieTarget.toLocaleString()} kcal</span>}</div>

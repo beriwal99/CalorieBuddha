@@ -30,7 +30,7 @@ function TargetRemaining({ totals, targets, partial }: { totals: Nutrients; targ
   </div>;
 }
 
-function Total({ label, summary, targets }: { label: string; summary: ReturnType<typeof sumNutrition>; targets?: DailyTargets }) {
+function Total({ label, summary, targets, expanded, onToggle }: { expanded?: boolean; onToggle?: () => void; label: string; summary: ReturnType<typeof sumNutrition>; targets?: DailyTargets }) {
   const { totals, missing, count } = summary;
   const hasValues = count === 0 || missing < count;
   const amount = (field: keyof Nutrients) => hasValues ? Math.round(totals[field]).toLocaleString() : "—";
@@ -52,8 +52,11 @@ function Total({ label, summary, targets }: { label: string; summary: ReturnType
   );
   if (!targets || !hasValues) return <div className="nutrition-total">{content}</div>;
   return (
-    <details className="nutrition-total">
-      <summary>{content}</summary>
+    <details className="nutrition-total" open={expanded}>
+      <summary onClick={event => {
+        event.preventDefault();
+        onToggle?.();
+      }}>{content}</summary>
       <TargetRemaining totals={totals} targets={targets} partial={missing > 0} />
     </details>
   );
@@ -169,6 +172,8 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
   const oldWorkflow = Boolean(saved && saved.estimate.workflowVersion !== diaryWorkflowVersion);
   const current = saved?.estimate ?? null;
   const outdated = Boolean(saved && (oldWorkflow || !sameInput(saved.input, input)));
+  const [expanded, setExpanded] = useState(false);
+  const toggleTotals = () => setExpanded(open => !open);
   const [pending, setPending] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState("");
@@ -233,8 +238,8 @@ export default function NutritionPanel({ date, input, onClarify, onAddCorrection
       {(projected.length > 0 || status) && <section className="sticky-nutrition" aria-label="Nutrition totals">
         {status && <span className={`summary-status${outdated && !pending ? " is-outdated" : ""}`} role="status">{status}</span>}
         {(projected.length > 0 || cleared) && <div className="compact-totals">
-          <Total label="Eaten" summary={totals.eaten} targets={targets} />
-          {totals.projected && <Total label="Projected" summary={totals.projected} targets={targets} />}
+          <Total label="Eaten" summary={totals.eaten} targets={targets} expanded={expanded} onToggle={toggleTotals} />
+          {totals.projected && <Total label="Projected" summary={totals.projected} targets={targets} expanded={expanded} onToggle={toggleTotals} />}
         </div>}
       </section>}
 
