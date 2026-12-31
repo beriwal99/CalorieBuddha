@@ -323,9 +323,13 @@ textarea::placeholder { color: #778078; opacity: 1; }
 .trend-selection button { justify-self: start; }
 .monthly .trend-bars, .monthly .trend-axis { gap: 0; }
 .monthly .trend-bar { width: 75%; border-radius: 3px 3px 0 0; }
+.plan-dot { width: 7px; height: 7px; border-radius: 50%; background: #b66b0b; flex-shrink: 0; }
+.plan-legend { display: flex; align-items: center; gap: 7px; color: #80500d; font-size: 13px; margin: 12px 0 0; }
+.trend-bar-column:has(.plan-dot) { flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.trend-plot:has(.plan-dot) { margin-top: 26px; }
 .trend-bar-column[aria-pressed="true"] { background: #e3eadc; }
 .trend-bar-column { border: 0; padding: 0; background: transparent; display: flex; justify-content: center; align-items: flex-end; height: 100%; }
-.trend-bar { width: 68%; min-height: 3px; background: var(--accent); border-radius: 5px 5px 0 0; }
+.trend-bar { flex-shrink: 0; width: 68%; min-height: 3px; background: var(--accent); border-radius: 5px 5px 0 0; }
 .trend-bar.is-partial { background: #7d9d87; }
 .trend-missing-bar { width: 65%; border-bottom: 2px dashed var(--line); }
 .trend-target-line { position: absolute; left: 0; right: 0; border-top: 1.5px dashed #6e765a; z-index: 1; pointer-events: none; }

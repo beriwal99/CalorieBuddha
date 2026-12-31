@@ -6,12 +6,12 @@ import { targetFields, type DailyTargets } from "@/lib/nutrition-targets";
 import { useAccount } from "./account";
 import { browserEstimateHistory } from "./use-estimates";
 
-type TrendDay = { date: string; totals: Nutrients | null; partial: boolean };
+type TrendDay = { date: string; totals: Nutrients | null; partial: boolean; hasPlans: boolean };
 
 function eatenDay(date: string, saved: SavedEstimate | null): TrendDay {
   const eaten = saved?.estimate.items.filter((item) => item.status === "eaten" || item.status === "unclear") ?? [];
   const { totals, missing, count } = sumNutrition(eaten);
-  return { date, totals: count > missing ? totals : null, partial: missing > 0 };
+  return { date, totals: count > missing ? totals : null, partial: missing > 0, hasPlans: saved?.estimate.items.some(item => item.status === "planned") ?? false };
 }
 
 const labels = { calories: "Calories", protein: "Protein", carbs: "Carbs", fat: "Fat" };
@@ -38,12 +38,12 @@ function rangeDates(today: string, month: string | null) {
 }
 
 async function loadTrends(client: NonNullable<ReturnType<typeof useAccount>>["client"], dates: string[]) {
-  const { data, error } = await client.rpc("daily_trends", { p_start: dates[0], p_end: dates[dates.length - 1] });
+  const { data, error } = await client.rpc("daily_trends_with_plans", { p_start: dates[0], p_end: dates[dates.length - 1] });
   const rows = new Map<string, TrendDay>();
   if (!error) {
     for (const row of data) {
       const { entry_date, partial, calories, protein, carbs, fat } = row;
-      rows.set(entry_date, { date: entry_date, partial, totals: calories === null ? null : { calories, protein, carbs, fat } });
+      rows.set(entry_date, { date: entry_date, partial, hasPlans: row.has_plans, totals: calories === null ? null : { calories, protein, carbs, fat } });
     }
   } else {
     // Support projects that still have only the weekly RPC.
@@ -104,6 +104,7 @@ export default function TrendsPanel({ today, targets, onSelect }: { today: strin
   const maximum = Math.max(1, calorieTarget ?? 0, ...counted.map((day) => day.totals!.calories));
   const dateRange = dates.length ? `${displayDate(dates[0]).toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${displayDate(dates[dates.length - 1]).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}` : "";
 
+  const openPlan = (day: TrendDay) => day.date < today && day.hasPlans;
   const active = days?.find(day => day.date === selected);
   return <div className="trend-screen">
     <section className="reference-card trend-card" aria-labelledby="trend-title">
@@ -125,7 +126,16 @@ export default function TrendsPanel({ today, targets, onSelect }: { today: strin
         <div className={month ? "trend-chart monthly" : "trend-chart"} style={{ "--days": dates.length } as CSSProperties}>
           <div className="trend-plot">
             {calorieTarget !== null && calorieTarget !== undefined && <div className="trend-target-line" style={{ bottom: `${calorieTarget / maximum * 100}%` }} />}
-            <div className="trend-bars">{days.map((day) => <button className="trend-bar-column" key={day.date} aria-pressed={day.date === selected} aria-label={day.date + (day.totals ? ", " + Math.round(day.totals.calories) + " kcal" : ", no estimate")} onClick={() => setSelected(day.date)}>{day.totals ? <div className={`trend-bar${day.partial ? " is-partial" : ""}`} style={{ height: `${day.totals.calories / maximum * 100}%` }} /> : <span className="trend-missing-bar" />}</button>)}</div>
+            <div className="trend-bars">{days.map(day => (
+              <button className="trend-bar-column" key={day.date} aria-pressed={day.date === selected}
+                aria-label={day.date + (day.totals ? ", " + Math.round(day.totals.calories) + " kcal" : ", no eaten estimate") + (openPlan(day) ? ", plan still open" : "")}
+                onClick={() => setSelected(day.date)}>
+                {openPlan(day) && <span className="plan-dot" aria-hidden="true" />}
+                {day.totals
+                  ? <div className={day.partial ? "trend-bar is-partial" : "trend-bar"} style={{ height: day.totals.calories / maximum * 100 + "%" }} />
+                  : <span className="trend-missing-bar" />}
+              </button>
+            ))}</div>
           </div>
           <div className="trend-axis">{days.map((day, index) => <div key={day.date}>
             {month ? (index % 5 === 0 && <span>{index + 1}</span>) : <>
@@ -134,9 +144,11 @@ export default function TrendsPanel({ today, targets, onSelect }: { today: strin
             </>}
           </div>)}</div>
         </div>
+        {days.some(openPlan) && <p className="plan-legend"><span className="plan-dot" /> Plan still open</p>}
         {active && <div className="trend-selection" aria-live="polite">
           <strong>{displayDate(active.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</strong>
           <span>{active.totals ? [Math.round(active.totals.calories) + " kcal", ...targetFields.slice(1).map(field => labels[field] + " " + Math.round(active.totals![field]) + " g")].join(" · ") : "No eaten estimate"}{active.partial && " · Partial"}</span>
+          {openPlan(active) && <span>Plan still open</span>}
           <button className="secondary-button" onClick={() => onSelect(active.date)}>Open diary</button>
         </div>}
         <p className="section-hint trend-note">Missing days are excluded from averages.{counted.some((day) => day.partial) ? " Partial estimates include counted foods only." : ""}</p>
