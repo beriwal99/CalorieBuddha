@@ -6,7 +6,7 @@ import { useAccount } from "./account";
 type Draft = { value: string; revision: number };
 type Entry = Draft & { ready: boolean; syncing: boolean; failed: boolean; conflict?: Draft };
 
-export function useCloudDiary(date: string) {
+export function useCloudDiary(date: string, refresh: number) {
   const account = useAccount();
   const client = account?.client;
   const userId = account?.session.user.id;
@@ -92,11 +92,10 @@ export function useCloudDiary(date: string) {
       }
     }
     void load();
-    window.addEventListener("focus", load);
-    return () => { cancelled = true; window.removeEventListener("focus", load); };
+    return () => { cancelled = true; };
     // The client/date change is the load boundary; mutable drafts live in refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, date, userId]);
+  }, [client, date, userId, refresh]);
 
   function save(value: string) {
     const entry = entriesRef.current[date];

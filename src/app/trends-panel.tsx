@@ -59,7 +59,7 @@ async function loadTrends(client: NonNullable<ReturnType<typeof useAccount>>["cl
   return dates.map(date => rows.get(date) ?? eatenDay(date, null));
 }
 
-export default function TrendsPanel({ today, targets, onSelect }: { today: string; targets?: DailyTargets; onSelect: (date: string) => void }) {
+export default function TrendsPanel({ today, targets, onSelect, refresh }: { refresh: number; today: string; targets?: DailyTargets; onSelect: (date: string) => void }) {
   const [month, setMonth] = useState<string | null>(null);
   const [includeToday, setIncludeToday] = useState(true);
   const currentRange = !month || month === today.slice(0, 7);
@@ -102,9 +102,8 @@ export default function TrendsPanel({ today, targets, onSelect }: { today: strin
     }
     // Skip the initial request if the effect is immediately cleaned up during development.
     queueMicrotask(() => { if (!cancelled) void load(); });
-    window.addEventListener("focus", load);
-    return () => { cancelled = true; window.removeEventListener("focus", load); };
-  }, [dates, client, userId]);
+    return () => { cancelled = true; };
+  }, [dates, client, userId, refresh]);
 
   const counted = days?.filter((day) => day.totals !== null) ?? [];
   const average = (field: keyof Nutrients) => counted.length ? Math.round(counted.reduce((sum, day) => sum + day.totals![field], 0) / counted.length).toLocaleString() : "—";

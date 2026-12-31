@@ -40,7 +40,7 @@ export function browserHistoricalEstimates(date: string): DatedEstimateRecord[] 
   } catch { return []; }
 }
 
-export function useEstimates(date: string) {
+export function useEstimates(date: string, refresh: number) {
   const account = useAccount();
   const client = account?.client;
   const userId = account?.session.user.id;
@@ -62,9 +62,8 @@ export function useEstimates(date: string) {
       } catch { if (!cancelled) { setError("Could not load estimate history."); setLoaded(true); } }
     }
     void load();
-    window.addEventListener("focus", load);
-    return () => { cancelled = true; window.removeEventListener("focus", load); };
-  }, [client, userId, date]);
+    return () => { cancelled = true; };
+  }, [client, userId, date, refresh]);
 
   function append(record: EstimateRecord) {
     if (!client) {

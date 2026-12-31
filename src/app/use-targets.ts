@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { emptyTargets, isDailyTargets, type DailyTargets } from "@/lib/nutrition-targets";
 import { useAccount } from "./account";
 
-export function useTargets() {
+export function useTargets(refresh: number) {
   const account = useAccount();
   const client = account?.client;
   const userId = account?.session.user.id;
@@ -30,9 +30,8 @@ export function useTargets() {
       }
     }
     void load();
-    window.addEventListener("focus", load);
-    return () => { cancelled = true; window.removeEventListener("focus", load); };
-  }, [client, userId]);
+    return () => { cancelled = true; };
+  }, [client, userId, refresh]);
 
   async function save(next: DailyTargets) {
     if (!client || !userId || !targets || saving.current || !isDailyTargets(next)) throw new Error("Could not save your targets.");

@@ -5,7 +5,7 @@ import { browserMemoryVersions, fetchMemoryVersions, localMemoryKey } from "@/li
 import { latestMemories, type MemoryVersion } from "@/lib/memory";
 import { useAccount } from "./account";
 
-export function useMemories() {
+export function useMemories(refresh: number) {
   const account = useAccount();
   const client = account?.client;
   const userId = account?.session.user.id;
@@ -27,9 +27,8 @@ export function useMemories() {
       } catch { if (!cancelled) setError("Could not load saved items. Reopen the app or retry."); }
     };
     void load();
-    window.addEventListener("focus", load);
-    return () => { cancelled = true; window.removeEventListener("focus", load); };
-  }, [client, userId]);
+    return () => { cancelled = true; };
+  }, [client, userId, refresh]);
 
   async function save(memory: MemoryVersion) {
     if (!versions) throw new Error("Saved items are still loading.");

@@ -12,6 +12,7 @@ import VoiceDictation from "./voice-dictation";
 import { insertVoiceTranscript, type VoiceAnchor } from "@/lib/voice-diary";
 import { useCloudDiary } from "./use-cloud-diary";
 import { useMemories } from "./use-memories";
+import { useScreenRefresh } from "./use-screen-refresh";
 import { useTargets } from "./use-targets";
 import TargetsPanel from "./targets-panel";
 import TrendsPanel from "./trends-panel";
@@ -104,11 +105,12 @@ function CalendarPicker({ date, today, label, onSelect }: { date: string; today:
 
 export default function MealDiary() {
   const account = useAccount();
-  const memories = useMemories();
-  const targets = useTargets();
   const [importing, setImporting] = useState(false);
   const [importMessage, setImportMessage] = useState("");
   const [screen, setScreen] = useState<"diary" | "memories" | "trends">("diary");
+  const refresh = useScreenRefresh(screen);
+  const memories = useMemories(refresh.memories);
+  const targets = useTargets(refresh.diary + refresh.memories + refresh.trends);
   const today = useSyncExternalStore(subscribeToDay, () => dateKey(new Date()), () => "");
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [recentSave, setRecentSave] = useState<{ date: string; time: number } | null>(null);
@@ -119,7 +121,7 @@ export default function MealDiary() {
   const legacyPlan = useLocalText(activeDate ? `caloriebuddha:planned:${activeDate}` : null);
   // The original keys remain readable. The first edit stores the combined diary independently.
   const localDiary = useLocalText(activeDate ? `caloriebuddha:diary:${activeDate}` : null, combineDiary(legacyNote.value, legacyPlan.value));
-  const cloudDiary = useCloudDiary(activeDate);
+  const cloudDiary = useCloudDiary(activeDate, refresh.diary);
   const diary = account ? cloudDiary : localDiary;
   const saveFailed = diary.failed;
   const diaryReady = Boolean(activeDate && (!account || cloudDiary.ready));
@@ -163,7 +165,7 @@ export default function MealDiary() {
     try {
       const result = await importBrowserData(account.client, account.session.user.id);
       await memories.reload();
-      window.dispatchEvent(new Event("focus"));
+      refresh.refreshAfterImport();
       setImportMessage(`Imported ${result.imported} diary dates, saved items and estimate history. ${result.conflicts ? `${result.conflicts} existing dates were kept in your account. ` : ""}${result.memoryConflicts ? `${result.memoryConflicts} conflicting saved items were kept in your account. ` : ""}Original browser data remains available.`);
     } catch { setImportMessage("Import could not finish. Your browser data is retained; you can retry."); }
     finally { setImporting(false); }
@@ -246,6 +248,7 @@ export default function MealDiary() {
 
         {activeDate ? (
           <NutritionPanel
+            refresh={refresh.diary}
             key={activeDate}
             date={activeDate}
             input={{
@@ -277,7 +280,7 @@ export default function MealDiary() {
           <button type="button" className="secondary-button logout-button" onClick={() => account.client.auth.signOut()}>Log out</button>
         </section>}
       </div>
-      {screen === "trends" && today && <TrendsPanel today={today} onSelect={(date) => { setChosenDate(date); openScreen("diary"); }} targets={targets.targets?.enabled ? targets.targets : undefined} />}
+      {screen === "trends" && today && <TrendsPanel refresh={refresh.trends} today={today} onSelect={(date) => { setChosenDate(date); openScreen("diary"); }} targets={targets.targets?.enabled ? targets.targets : undefined} />}
       <p className="storage-caption">{account ? "Private account · synced across devices" : "Stored on this browser"}</p>
     </main>
   );

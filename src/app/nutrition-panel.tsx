@@ -161,9 +161,9 @@ function DiaryCorrection({ item, question, occurrence, onAdd, disabled }: { item
   </div>;
 }
 
-export default function NutritionPanel({ date, input, onClarify, onAddCorrection, memories, ready, children, voice, targets }: { date: string; input: NutritionInput; onClarify: () => void; onAddCorrection: (text: string) => boolean; memories: ReturnType<typeof useMemories>; ready: boolean; children: ReactNode; voice: ReactNode; targets?: DailyTargets }) {
+export default function NutritionPanel({ refresh, date, input, onClarify, onAddCorrection, memories, ready, children, voice, targets }: { refresh: number; date: string; input: NutritionInput; onClarify: () => void; onAddCorrection: (text: string) => boolean; memories: ReturnType<typeof useMemories>; ready: boolean; children: ReactNode; voice: ReactNode; targets?: DailyTargets }) {
   const account = useAccount();
-  const history = useEstimates(date);
+  const history = useEstimates(date, refresh);
   const saved = history.records[0]?.payload;
   const cleared = saved?.cleared === true;
   const previous = history.records.slice(1).filter(record => !record.payload.cleared);
